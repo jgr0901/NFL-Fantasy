@@ -83,6 +83,13 @@
       <div class="mt"><span class="pos ${j.pos}">${nombrePos(j.pos)}</span> ${logo(j.t, "chico")}${esc(j.t)}${extra ? " · " + extra : ""}</div></div></div>`;
   }
   // Botón con foto para elegir a un jugador rápido
+  // Botones de jugadores agrupados por posición: una fila por posición que se desliza de lado en el teléfono
+  const chipsPorPos = (ids, attrs) => {
+    const orden = ["QB", "RB", "WR", "TE", "K", "DST"], g = {};
+    ids.forEach((id) => { const p = M.porId[id].pos; (g[p] = g[p] || []).push(id); });
+    return `<div class="chips-pos">${orden.concat(Object.keys(g).filter((p) => !orden.includes(p))).filter((p) => g[p]).map((p) =>
+      `<div class="chips-fila"><span class="pos ${p}">${nombrePos(p)}</span><div class="chips chips-j">${g[p].map((id) => chipJ(id, attrs(id))).join("")}</div></div>`).join("")}</div>`;
+  };
   const chipJ = (id, attrs) => { const j = M.porId[id]; return `<button type="button" class="chip-j" ${attrs}>${avatar(j)}<span>${esc(j.n)}</span><span class="pos ${j.pos}">${nombrePos(j.pos)}</span></button>`; };
   // Rival de un jugador en un partido y qué tan fácil es para su posición (semáforo)
   function rivalHTML(j, pr) {
@@ -250,7 +257,7 @@
   function pintarSubtitulo() {
     $("#subtitulo").textContent =
       `Temporada ${D.temporada} · estadísticas hasta la semana ${D.ultimaSemana} · proyectando la semana ${SEM} · ` +
-      `datos del ${D.generado.replace("T", " ")}`;
+      `actualizado ${fechaLegible(D.generado)}`;
     const corto = $("#subCorto");
     if (corto) {
       const f = new Date(D.generado + ":00");
@@ -261,11 +268,11 @@
       // Lo que importa es si tu liga está conectada; si faltan los datos generales de ESPN, se avisa aparte
       t.className = "tag " + (D.liga ? "verde" : "amar");
       t.textContent = D.liga ? "Liga conectada" : "Liga sin conectar";
-      t.title = (D.liga ? "Tu liga de ESPN está conectada. " : "Conecta tu liga de ESPN en la pestaña Liga. ") +
+      t.title = (D.liga ? "Tu liga de ESPN está conectada. " : "Conecta tu liga de ESPN en Ajustes. ") +
         (D.fuenteEspn ? "Lesiones, proyecciones y % en ligas de ESPN al día" + (espnVivo ? " (al momento)." : ".") : "No se pudieron leer los datos de ESPN; se usan solo las estadísticas oficiales de la NFL.");
       if (!D.fuenteEspn) t.textContent += " · sin datos de ESPN";
       t.style.cursor = "pointer";
-      t.onclick = () => abrir("liga");
+      t.onclick = () => abrir("ajustes");
     }
   }
 
@@ -273,7 +280,6 @@
   const render = {};
   // Siempre abre en "Mi equipo" (la pantalla de esta semana), salvo que el enlace pida otra pestaña
   let actual = new URLSearchParams(location.search).get("tab") || "equipo";
-  if (actual === "ajustes") actual = "liga";
   function abrir(tab) {
     if (!render[tab]) tab = "equipo";
     actual = tab; guardar("nflf_tab", tab);
@@ -550,6 +556,8 @@
   // ================= MI EQUIPO =================
   let rivalElegido = null, semEquipo = SEM;
   let comparar = leer("nflf_comparar") || [];
+  // "Más análisis" abierto en PC y cerrado en el teléfono, a menos que lo hayas cambiado
+  const masAbierto = () => { const v = leer("nflf_mas"); return v === null || v === undefined ? window.innerWidth >= 900 : !!v; };
   render.equipo = function () {
     const el = $("#tab-equipo");
     cargarClima(semEquipo);
@@ -660,7 +668,7 @@
       const p = enf.p;
       const filaR = (t) => t.id ? `<tr class="clic" data-j="${t.id}"><td><b>${t.slot}</b></td><td>${esc(M.porId[t.id].n)} <span class="nota">${esc(M.porId[t.id].t)}</span>${t.jugado ? ` <span class="nota" title="Su partido ya empezó">🔒 ${t.jugado.final ? "final" : "lleva " + f1(t.real)}</span>` : ""}</td><td class="n">${f1(t.pts)}</td></tr>` : `<tr><td><b>${t.slot}</b></td><td class="malo">vacío</td><td class="n">0</td></tr>`;
       hero = `<div class="hero">
-        <div class="fila entre"><div class="hero-t">Semana ${semEquipo}${PLAYOFFS.includes(semEquipo) ? " · playoffs" : ""} ${ayuda("Probabilidad de ganar con tu alineación recomendada contra la alineación proyectada de tu rival, tomando en cuenta qué tanto suele variar cada jugador. Los jugadores que ya jugaron cuentan con sus puntos reales, y se quedan donde estaban en ESPN: los titulares no se pueden sacar y los de la banca ya no pueden entrar.")}</div>${selRival}</div>
+        <div class="fila entre"><div class="hero-t">Tu partido${PLAYOFFS.includes(semEquipo) ? " · playoffs" : ""} ${ayuda("Probabilidad de ganar con tu alineación recomendada contra la alineación proyectada de tu rival, tomando en cuenta qué tanto suele variar cada jugador. Los jugadores que ya jugaron cuentan con sus puntos reales, y se quedan donde estaban en ESPN: los titulares no se pueden sacar y los de la banca ya no pueden entrar.")}</div>${selRival}</div>
         <div class="vs">
           <div class="lado ${p >= 0.5 ? "gana" : ""}">${escudo(ligaMia)}<div class="nom">${esc(ligaMia.nombre)}</div><div class="pts">${f1(al.pts)}</div></div>
           <div class="contra-t">${medidor(p, "de ganar")}</div>
@@ -673,9 +681,9 @@
       </div>`;
     } else {
       hero = `<div class="hero">
-        <div class="fila entre"><div class="hero-t">Semana ${semEquipo}${PLAYOFFS.includes(semEquipo) ? " · playoffs" : ""}</div>${selRival}</div>
+        <div class="fila entre"><div class="hero-t">Tu partido${PLAYOFFS.includes(semEquipo) ? " · playoffs" : ""}</div>${selRival}</div>
         <div class="vs"><div class="lado gana"><div class="nom">Tu alineación</div><div class="pts">${f1(al.pts)}</div><div class="pr">${f0(al.pts - M.RANGO * sdMia)}–${f0(al.pts + M.RANGO * sdMia)} pts</div></div></div>
-        <div class="hero-n">${ligaMia ? "Elige a tu rival para ver tu probabilidad de ganar." : `Conecta tu liga en <a href="#" data-ir="liga">Liga</a> para ver tu probabilidad de ganar cada semana y de llegar a playoffs.`}</div></div>`;
+        <div class="hero-n">${ligaMia ? "Elige a tu rival para ver tu probabilidad de ganar." : `<a href="#" data-ir="ajustes">Conecta tu liga</a> para ver tu probabilidad de ganar cada semana y de llegar a playoffs.`}</div></div>`;
     }
 
     el.innerHTML = `
@@ -685,29 +693,35 @@
       ${roster.length ? estaSemanaHTML(al, alertas) + hero : `<div class="hero bienvenida"><div class="bv-ico" aria-hidden="true">🏈</div>
         <h3>Empieza con tu equipo</h3>
         <p class="nota">Con tu roster la página te dice a quién alinear, tu probabilidad de ganar cada semana y qué trades te convienen.</p>
-        <div class="fila bv-btns"><a class="btn" href="#" data-ir="liga">🔗 Conectar mi liga de ESPN</a><a class="btn sec-b" href="#sec-alin" id="irAgregar">➕ Agregar jugadores a mano</a></div></div>`}
+        <div class="fila bv-btns"><a class="btn" href="#" data-ir="ajustes">🔗 Conectar mi liga de ESPN</a><a class="btn sec-b" href="#sec-alin" id="irAgregar">➕ Agregar jugadores a mano</a></div></div>`}
       <div id="envivo"></div>
-      <div class="panel bloque" id="sec-alin">${titulo(`Alineación recomendada · semana ${semEquipo}`, "Los titulares que más puntos proyectan esta semana. Proy = proyección del modelo (mezclada con la de ESPN cuando existe). Rango = de una semana mala a una buena (8 de cada 10 semanas caen ahí). 🔒 = su partido ya empezó: se muestran sus puntos reales, y si está de titular en ESPN ya no se puede sacar (o si está en la banca, ya no puede entrar).")}
+      ${!roster.length ? `<div class="panel bloque" id="sec-alin">${titulo("Agrega tus jugadores")}
+          <p class="nota">Escribe el nombre de cada jugador de tu equipo. Con tu roster aparece tu alineación recomendada.</p>
+          <div class="fila" style="margin-top:10px"><input type="text" id="agregar" list="listaJugadores" placeholder="Agregar jugador a mi equipo…" style="flex:1;min-width:200px">
+            <button class="btn" id="btnAgregar">Agregar</button></div></div>` : `<div class="panel bloque" id="sec-alin">${titulo("Alineación recomendada", "Los titulares que más puntos proyectan esta semana. Proy = proyección del modelo (mezclada con la de ESPN cuando existe). Rango = de una semana mala a una buena (8 de cada 10 semanas caen ahí). 🔒 = su partido ya empezó: se muestran sus puntos reales, y si está de titular en ESPN ya no se puede sacar (o si está en la banca, ya no puede entrar).")}
           <div class="tabla-scroll"><table class="alin">
             <thead><tr><th>Puesto</th><th>Jugador</th><th class="ocultar-movil">Rival</th><th class="n">Proy</th><th class="n ocultar-movil">ESPN</th><th class="n ocultar-movil">Rango</th><th class="ocultar-movil">Estado</th><th></th></tr></thead>
             <tbody>${al.titulares.map((x) => filaAl(x)).join("")}
             <tr><td colspan="8" class="sep">Banca</td></tr>
             ${al.banca.filter((x) => !irMio.includes(x.id)).map((x) => filaAl(x, true)).join("")}
             ${irMio.length ? `<tr><td colspan="8" class="sep">Lista de lesionados (IR)</td></tr>${irMio.map(filaIR).join("")}` : ""}</tbody></table></div>
+          <p class="nota leyenda-sem">Puntito junto al rival: <i class="sem verde"></i> fácil · <i class="sem amar"></i> normal · <i class="sem rojo"></i> difícil para su posición.</p>
           ${ligaMia ? `<p class="nota" style="margin-top:8px">Tu roster viene de ESPN. Si hiciste un cambio allá, da clic en <b>⟳ Actualizar</b>.</p>` : `<div class="fila" style="margin-top:10px"><input type="text" id="agregar" list="listaJugadores" placeholder="Agregar jugador a mi equipo…" style="flex:1;min-width:200px">
             <button class="btn" id="btnAgregar">Agregar</button></div>`}
-      </div>
-      <div class="grid2 bloque">
+      </div>`}
+      ${roster.length ? `<div class="grid2 bloque">
           <div class="panel" id="comparador"></div>
-          <div class="panel" id="noticiasRoster">${titulo(ico("noticias") + "Noticias de tu roster", "Las notas más recientes de Rotowire (vía ESPN) sobre tus jugadores. Vienen en inglés; toca Traducir para verlas en español.")}<div class="vacio">${roster.length ? "Cargando noticias…" : "Agrega jugadores para ver sus noticias."}</div></div>
-      </div>
+          <div class="panel" id="noticiasRoster" hidden>${titulo(ico("noticias") + "Noticias de tu roster", "Las notas más recientes de Rotowire (vía ESPN) sobre tus jugadores. Vienen en inglés; toca Traducir para verlas en español.")}</div>
+      </div>` : ""}
       ${roster.length ? `<div class="panel bloque" id="sec-ir">${titulo(ico("salud") + "Roster e IR", "Tu liga tiene un máximo de jugadores (titulares + banca) y lugares aparte para la lista de lesionados (IR). Los de IR no cuentan contra el máximo, pero para sacar a alguien de IR necesitas un lugar libre, así que muchas veces hay que soltar a alguien. ESPN deja poner en IR a quien está Fuera (O), en la lista de lesionados de la NFL o suspendido. Si alguien en tu IR ya está sano, ESPN no te deja hacer movimientos hasta que lo actives.")}<div class="ir-cuerpo"><div class="vacio">Revisando tu roster…</div></div></div>` : ""}
+      ${roster.length ? `<details class="mas-analisis bloque" id="masAnalisis" ${masAbierto() ? "open" : ""}><summary>Más análisis de tu equipo <span class="nota">proyección por semana, fuerza por posición y tus decisiones</span></summary>
       <div class="grid2 bloque">
         <div class="panel" id="sec-graf">${titulo("Proyección de tu alineación por semana", "Barra = puntos proyectados de tu mejor alineación cada semana. La línea muestra el rango de semana mala a buena. Las semanas sombreadas son los playoffs de fantasy. Abajo se marca cuántos de tus jugadores descansan (bye).")}${graficaSVG(resto)}</div>
         <div class="panel" id="sec-fuerza">${titulo(ico("barras") + "Fuerza por posición (resto de temporada)", `Tus titulares contra el titular promedio de una liga de ${M.cfg.equipos} equipos. Las posiciones débiles son las que conviene reforzar con un trade o waivers.`)}
           <div class="fuerza">${fuerza}</div><p class="nota">La rayita marca al titular promedio de la liga; el número son tus puntos por semana en esa posición.</p></div>
       </div>
-      ${roster.length ? decisionesHTML() : ""}`;
+      ${decisionesHTML()}</details>` : ""}`;
+    if ($("#masAnalisis")) $("#masAnalisis").ontoggle = (e) => guardar("nflf_mas", e.target.open ? 1 : 0);
     $("#semEquipo").onchange = (e) => { semEquipo = +e.target.value; rivalElegido = null; render.equipo(); };
     if ($("#rivalSel")) $("#rivalSel").onchange = (e) => { rivalElegido = e.target.value || null; render.equipo(); };
     const agregar = () => { const id = desdeEntrada($("#agregar").value); if (id && !enRoster(id)) { roster.push(id); guardarRoster(); render.equipo(); } };
@@ -752,7 +766,7 @@
       <ul class="lista-cambios">${cambios.map((c) => `<li><span class="bueno">▲ ${nom(c.entra)}</span>${c.sale ? ` en lugar de <span class="malo">${nom(c.sale)}</span>` : ""} <span class="nota">${c.gana >= 0 ? "+" : ""}${f1(c.gana)}</span></li>`).join("")}</ul>`;
     else if (cambios) alin = `<b>Tu alineación en ESPN ya es la mejor.</b> Proyecta ${f1(al.pts)} pts.`;
     else alin = `<b>Alinea a tus ${al.titulares.filter((x) => x.id).length} titulares recomendados</b> (${f1(al.pts)} pts). <a href="#sec-alin">Ver alineación</a>`;
-    return `<div class="panel esta-semana">${titulo(ico("tarea") + `Esta semana (${SEM})`, "Lo que conviene hacer antes de los partidos. Se calcula con tu roster de ESPN y las proyecciones de la semana.")}
+    return `<div class="panel esta-semana">${titulo(ico("tarea") + "Qué hacer esta semana", "Lo que conviene hacer antes de los partidos. Se calcula con tu roster de ESPN y las proyecciones de la semana.")}
       <ol class="es-lista">
         <li><span class="es-ico" aria-hidden="true">📋</span><div>${alin}${alertas.length ? `<ul class="lista-al">${alertas.slice(0, 3).join("")}</ul>${alertas.length > 3 ? `<details class="detalles"><summary>Ver ${alertas.length - 3} avisos más</summary><ul class="lista-al">${alertas.slice(3).join("")}</ul></details>` : ""}` : ""}</div></li>
         <li><span class="es-ico" aria-hidden="true">➕</span><div id="esWaiver" class="nota">Buscando la mejor adición…</div></li>
@@ -771,7 +785,7 @@
       ew.classList.remove("nota");
       const bloqueo = cache.waivers.pl.ilegales.length ? ` <span class="malo">Antes activa a ${cache.waivers.pl.ilegales.map((id) => esc(M.porId[id].n)).join(" y ")} de tu IR: ESPN no te deja agregar hasta entonces.</span>` : "";
       ew.innerHTML = w ? `<b>Agrega a <a href="#" data-j="${w.add}">${esc(M.porId[w.add].n)}</a></b> ${quienSale(w)}: +${f1(w.gana / sem)} pts por semana.${bloqueo}
-        ${M.cfg.faab ? `<span class="nota">Oferta sugerida: $${ofertaFaab(w.gana / sem)}.</span>` : ""} <a href="#" data-ir="objetivos" data-vm="waivers">Más opciones</a>`
+        ${M.cfg.faab ? (() => { const of = ofertaFaab(w.gana / sem, M.porId[w.add].pos); return of ? `<span class="nota">Oferta sugerida: ${of.max ? `$${of.min}–${of.max}` : "$0"} de FAAB.</span>` : ""; })() : ""} <a href="#" data-ir="objetivos" data-vm="waivers">Más opciones</a>`
         : `<span class="nota">Nadie libre mejora tu equipo ahora mismo.</span>`;
       const s = cache.sugerencias[0];
       et.classList.remove("nota");
@@ -864,7 +878,7 @@
     el.innerHTML = `${titulo(ico("duda") + "¿A quién alineo?", "Compara de 2 a 4 jugadores para esta semana: proyección, rango, qué tan fácil es su rival para su posición y el clima. Simulamos la semana miles de veces para ver quién hace más puntos.")}
       <div class="chips">${comparar.map((id) => `<span class="chip">${avatar(M.porId[id])}${esc(M.porId[id].n)} <button class="x" data-cquitar="${id}" aria-label="Quitar">×</button></span>`).join("")}</div>
       ${comparar.length < 4 ? `<div class="fila" style="gap:8px;margin:8px 0"><input type="text" id="compIn" list="listaJugadores" placeholder="Agregar jugador a comparar…" style="flex:1;min-width:160px"><button class="btn" id="compAdd">Agregar</button></div>` : ""}
-      ${sugeridos.length && comparar.length < 4 ? `<div class="nota">De tu equipo:</div><div class="chips chips-j">${sugeridos.map((id) => chipJ(id, `data-cadd="${id}"`)).join("")}</div>` : ""}
+      ${sugeridos.length && comparar.length < 4 ? `<details class="detalles" ${window.innerWidth >= 900 ? "open" : ""}><summary>Elegir de tu equipo (${sugeridos.length})</summary><div class="chips chips-j">${sugeridos.map((id) => chipJ(id, `data-cadd="${id}"`)).join("")}</div></details>` : ""}
       ${res || `<p class="nota">${comparar.length === 1 ? "Agrega al menos un jugador más." : "Elige dos o más jugadores (por ejemplo, tus opciones para el FLEX)."}</p>`}`;
     const add = (id) => { if (id && !comparar.includes(id) && comparar.length < 4) { comparar.push(id); guardar("nflf_comparar", comparar); pintarComparador(); } };
     if ($("#compAdd")) { $("#compAdd").onclick = () => add(desdeEntrada($("#compIn").value)); $("#compIn").onkeydown = (e) => { if (e.key === "Enter") add(desdeEntrada(e.target.value)); }; }
@@ -891,6 +905,7 @@
           <div>${esc(x.n.titular)}</div><div class="nota">${esc(x.n.historia.slice(0, 220))}${x.n.historia.length > 220 ? "…" : ""} <a href="${traducir(x.n.titular + " " + x.n.historia)}" target="_blank" rel="noopener">Traducir</a></div></li>`).join("")}</ul>` :
         `<div class="vacio">${pendientes.length ? "Cargando noticias…" : "No encontré noticias recientes de tus jugadores."}</div>`;
       el.innerHTML = titulo(ico("noticias") + "Noticias de tu roster", "Las notas más recientes de Rotowire (vía ESPN) sobre tus jugadores. Vienen en inglés; toca Traducir para verlas en español.") + cuerpo;
+      el.hidden = !items.length;
       conectarClics(el);
     };
     dibujar();
@@ -901,19 +916,19 @@
   }
 
   // ================= PARTIDOS =================
-  let semPartidos = SEM, vistaPartidos = "juegos", posDvp = "WR";
+  let semPartidos = SEM, vistaPartidos = "juegos", posDvp = "WR", soloMios = !!leer("nflf_mios");
   render.partidos = function () {
     const el = $("#tab-partidos");
     cargarClima(semPartidos);
-    const pest = `<div class="seg">${[["juegos", "Partidos"], ["dvp", "Defensas"], ["precision", "Precisión"]].map(([k, t]) => `<button class="${vistaPartidos === k ? "on" : ""}" data-vp="${k}">${t}</button>`).join("")}</div>`;
+    const pest = `<div class="seg">${[["juegos", "Partidos"], ["dvp", "Defensas"]].map(([k, t]) => `<button class="${vistaPartidos === k ? "on" : ""}" data-vp="${k}">${t}</button>`).join("")}</div>`;
     let cuerpo = "";
     if (vistaPartidos === "juegos") cuerpo = vistaJuegos();
-    else if (vistaPartidos === "dvp") cuerpo = vistaDvp();
-    else cuerpo = vistaPrecision();
+    else cuerpo = vistaDvp();
     el.innerHTML = pest + cuerpo;
     el.querySelectorAll("[data-vp]").forEach((b) => (b.onclick = () => { vistaPartidos = b.dataset.vp; render.partidos(); }));
     if ($("#semPartidos")) $("#semPartidos").onchange = (e) => { semPartidos = +e.target.value; render.partidos(); };
     if ($("#posDvp")) $("#posDvp").onchange = (e) => { posDvp = e.target.value; render.partidos(); };
+    if ($("#soloMios")) $("#soloMios").onchange = (e) => { soloMios = e.target.checked; guardar("nflf_mios", soloMios ? 1 : 0); render.partidos(); };
     conectarClics(el);
   };
   function vistaJuegos() {
@@ -962,8 +977,8 @@
     };
     return `<div class="fila entre bloque"><div><h2>Predicciones de la semana ${semPartidos}</h2>
       <p class="nota">Marcador esperado ${ayuda("Combina el rendimiento de cada ofensiva y defensa (ajustado por la calidad de sus rivales) con la línea de las casas de apuestas cuando existe. El clima (viento, lluvia, nieve) baja el juego aéreo y a los pateadores.")} ${byes.length ? "· Descansan: " + byes.join(", ") : ""}</p></div>
-      <div>${semanaSelect("semPartidos", semPartidos)}</div></div>
-      <div class="grid3 bloque">${juegos.map(tarjeta).join("") || `<div class="vacio">No hay partidos esta semana.</div>`}</div>`;
+      <div class="fila" style="gap:10px">${roster.length ? `<label class="check nota"><input type="checkbox" id="soloMios" ${soloMios ? "checked" : ""}> Solo con mis jugadores</label>` : ""}${semanaSelect("semPartidos", semPartidos)}</div></div>
+      <div class="grid3 bloque">${(soloMios && roster.length ? juegos.filter((g) => roster.some((id) => M.porId[id].t === g.home || M.porId[id].t === g.away)) : juegos).map(tarjeta).join("") || `<div class="vacio">${soloMios ? "Ninguno de tus jugadores juega esta semana." : "No hay partidos esta semana."}</div>`}</div>`;
   }
   function vistaDvp() {
     const dv = M.dvp();
@@ -1032,7 +1047,7 @@
       const c = cal[k]; if (!c || !c[0]) return "";
       const dice = c[1] / c[0], paso = c[2] / c[0];
       const ok = Math.abs(paso - dice) <= Math.max(0.08, 1.2 * Math.sqrt(dice * (1 - dice) / c[0]));
-      return `<tr><td>${g}</td><td class="n">${c[0]}</td><td class="n">${pct(dice)}</td><td class="n fuerte">${pct(paso)}</td><td>${ok ? `<span class="tag verde">Confiable</span>` : paso > dice ? `<span class="tag azul">Se queda corto</span>` : `<span class="tag amar">Exagera</span>`}</td></tr>`;
+      return `<tr><td>${g}</td><td class="n ocultar-movil">${c[0]}</td><td class="n">${pct(dice)}</td><td class="n fuerte">${pct(paso)}</td><td>${ok ? `<span class="tag verde">Confiable</span>` : paso > dice ? `<span class="tag azul">Se queda corto</span>` : `<span class="tag amar">Exagera</span>`}</td></tr>`;
     }).join("");
     const cobertura = totRango ? dentro / totRango : null;
     // Ajuste automático de los parámetros
@@ -1059,7 +1074,7 @@
         <div class="kpi"><div class="v">${conE.length ? f1(M.mean(conE.map((f) => f.maeE))) : "–"}</div><div class="l">Error promedio de ESPN (pts)</div></div>
       </div>
       ${filasCal ? `<div class="panel bloque">${titulo("¿Sus porcentajes son confiables?", "Se juntan los partidos según qué tan seguro estaba el modelo del favorito. Si es confiable, cuando dice 70% el favorito gana cerca de 7 de cada 10. 'Exagera' = se confía de más; 'Se queda corto' = el favorito gana más de lo que dice. Con pocos partidos en un grupo, las diferencias pequeñas son suerte.")}
-        <div class="tabla-scroll"><table class="mini"><thead><tr><th>El modelo decía</th><th class="n">Partidos</th><th class="n">Promedio</th><th class="n">Ganó el favorito</th><th></th></tr></thead><tbody>${filasCal}</tbody></table></div></div>` : ""}
+        <div class="tabla-scroll"><table class="mini"><thead><tr><th>El modelo decía</th><th class="n ocultar-movil">Partidos</th><th class="n">Decía</th><th class="n">Ganó</th><th></th></tr></thead><tbody>${filasCal}</tbody></table></div></div>` : ""}
       ${ajusteHTML}
       <div class="panel"><div class="tabla-scroll"><table class="mini"><thead><tr><th>Semana</th><th class="n">Ganadores</th><th class="n">Error marcador</th><th class="n">Error por jugador</th><th class="n">Con lesiones al día</th><th class="n">ESPN</th><th class="n">Jugadores</th></tr></thead><tbody>
       ${filas.slice().reverse().map((f) => `<tr><td>${f.w}</td><td class="n">${f.tot ? f.ok + "/" + f.tot : "–"}</td><td class="n">${f1(f.eM)}</td><td class="n fuerte">${f1(f.mae)}</td><td class="n">${f1(f.maeV)}</td><td class="n">${f1(f.maeE)}</td><td class="n">${f.n}</td></tr>`).join("")}
@@ -1181,10 +1196,16 @@
     const vPrev = valorPrevio(id);
     $("#modalCuerpo").innerHTML = `
       <div class="fila det-cab">${avatar(j, true)}<div><h2>${esc(j.n)}</h2>
-        <div class="nota"><span class="pos ${j.pos}">${nombrePos(j.pos)}</span> ${logo(j.t, "chico")}${esc(M.EQUIPOS[j.t] || j.t)} · descansa la semana ${M.byes[j.t] || "–"}
+        <div class="nota"><span class="pos ${j.pos}">${nombrePos(j.pos)}</span> ${logo(j.t, "chico")}${esc(M.EQUIPOS[j.t] || j.t)}${(() => { const b = M.byes[j.t]; return !b ? "" : " · " + (b < SEM ? "ya descansó" : b === SEM ? "descansa esta semana" : "descansa la semana " + b); })()}
         ${j.espn ? ` · en el ${j.espn.own}% de las ligas de ESPN` : ""}${duenoDe[id] ? " · equipo: " + esc(duenoDe[id].nombre) : ""}</div>
         <div style="margin-top:6px">${estadoTag(x.sem)} ${tdNota} ${rol}</div>
         ${x.sem.companeros && x.sem.disp.f > 0 ? `<p class="nota" style="margin:6px 0 0">Semana ${SEM}: ${esc(x.sem.companeros)}.</p>` : ""}</div></div>
+      <div class="fila det-acciones">
+        ${enRoster(id) ? `${ligaMia ? "" : `<button class="sec" data-acc="quitar">Quitar de mi equipo</button>`}<button class="sec" data-acc="dar">Ofrecerlo en un trade</button>` :
+          `${ligaMia ? "" : `<button class="sec" data-acc="agregar">Agregar a mi equipo</button>`}<button class="sec" data-acc="pedir">Pedirlo en un trade</button>`}
+        <button class="sec" data-acc="comparar">Comparar</button>
+        <button class="sec" data-acc="seguir">${seguido(id) ? "★ Dejar de seguir" : "☆ Seguir"}</button>
+      </div>
       <div class="kpis">
         <div class="kpi"><div class="v">${f1(x.ppg)}</div><div class="l">Pts por partido (${j.gp} PJ)</div></div>
         <div class="kpi"><div class="v">${x.sem.bye ? "BYE" : f1(x.sem.pts)}</div><div class="l">Proyección semana ${SEM}${x.sem.espn ? " (ESPN: " + f1(x.sem.espn) + ")" : ""}</div></div>
@@ -1198,12 +1219,6 @@
       ${reales.length ? `<h3 style="margin-top:14px">Partidos jugados</h3><div class="tabla-scroll"><table class="mini">${tablaReal}</table></div>` : ""}
       <h3 style="margin-top:14px">Próximos partidos</h3>
       <div class="tabla-scroll"><table class="mini"><thead><tr><th>Sem</th><th>Rival</th><th>Proyección</th><th class="n">Pts</th><th></th></tr></thead><tbody>${futuras}</tbody></table></div>
-      <div class="fila" style="margin-top:14px">
-        ${enRoster(id) ? `${ligaMia ? "" : `<button class="sec" data-acc="quitar">Quitar de mi equipo</button>`}<button class="sec" data-acc="dar">Ofrecerlo en un trade</button>` :
-          `${ligaMia ? "" : `<button class="sec" data-acc="agregar">Agregar a mi equipo</button>`}<button class="sec" data-acc="pedir">Pedirlo en un trade</button>`}
-        <button class="sec" data-acc="comparar">Comparar</button>
-        <button class="sec" data-acc="seguir">${seguido(id) ? "★ Dejar de seguir" : "☆ Seguir"}</button>
-      </div>
       ${j.pos === "DST" ? "" : `<details class="detalles" ${aj ? "open" : ""}><summary>Corregir su estado (lesión, regreso, suspensión)</summary>
         <p class="nota">Si sabes algo que ESPN todavía no refleja, ajústalo aquí y todas las proyecciones lo tomarán en cuenta.</p>
         <div class="fila">
@@ -1271,7 +1286,7 @@
 
   // ================= TRADES =================
   const trade = { doy: [], recibo: [] };
-  let vistaTrades = "analizar", posValores = "TODOS";
+  let vistaTrades = "recomendados", posValores = "TODOS";
   // Equipo rival elegido en "Tú recibes": se recuerda entre repintados para poder agregar varios jugadores seguidos
   let otroEq = "", tTrades = 0;
   // Repinta el análisis poco después del último toque: si tocas varios jugadores rápido solo se calcula una vez
@@ -1315,16 +1330,17 @@
   }
   render.trades = function () {
     const el = $("#tab-trades");
-    const pest = `<div class="seg">${[["analizar", "Analizar un trade"], ["valores", "Tabla de valores"]].map(([k, t]) => `<button class="${vistaTrades === k ? "on" : ""}" data-vt="${k}">${t}</button>`).join("")}</div>`;
+    const pest = `<div class="seg">${[["recomendados", "Recomendados"], ["analizar", "Analizar"], ["valores", "Valores"]].map(([k, t]) => `<button class="${vistaTrades === k ? "on" : ""}" data-vt="${k}">${t}</button>`).join("")}</div>`;
     if (vistaTrades === "valores") { el.innerHTML = pest + tablaValores(); conectarTrades(el); return; }
+    if (vistaTrades === "recomendados") { el.innerHTML = pest + `<div id="recoTrades"></div>`; conectarTrades(el); pintarMercado($("#recoTrades"), true); return; }
     const lado = (clave, tit) => {
       const ids = trade[clave];
       return `<div class="panel lado-trade ${clave}">${titulo(tit)}
         <div class="fila"><input type="text" list="listaJugadores" id="in-${clave}" placeholder="Escribe un jugador…" style="flex:1;min-width:180px"><button class="btn" data-add="${clave}">Agregar</button></div>
         <ul class="lista-trade">${ids.map((id) => { const x = M.porId[id].fila; return `<li><div class="clic" data-j="${id}" style="cursor:pointer">${jugHTML(x.j, "resto: " + f0(x.ros) + " pts")}</div>
           <div class="fila" style="gap:8px"><span class="fuerte">${x.valor}</span>${tendenciaHTML(x)}<button class="x" data-del="${clave}" data-id="${id}">×</button></div></li>`; }).join("") || `<li class="nota">Nadie todavía</li>`}</ul>
-        ${clave === "doy" ? (roster.length ? `<div class="nota">Toca para agregar de tu equipo:</div><div class="chips chips-j">${roster.filter((id) => !trade.doy.includes(id)).map((id) => chipJ(id, `data-rap="doy" data-id="${id}"`)).join("")}</div>` : `<p class="nota">Agrega tu roster en Mi equipo para ver el impacto en tu alineación.</p>`) : ""}
-        ${clave === "recibo" && D.liga ? `<div class="nota">Roster de otro equipo:</div><select id="otroEquipo"><option value="">Elegir equipo…</option>${D.liga.equipos.filter((e) => !e.mio).map((e) => `<option value="${e.id}"${String(e.id) === otroEq ? " selected" : ""}>${esc(e.nombre)}</option>`).join("")}</select><div class="chips chips-j" id="chipsOtro">${chipsOtroHTML()}</div>` : ""}
+        ${clave === "doy" ? (roster.length ? `<div class="nota">Toca para agregar de tu equipo:</div>${chipsPorPos(roster.filter((id) => !trade.doy.includes(id)), (id) => `data-rap="doy" data-id="${id}"`)}` : `<p class="nota">Agrega tu roster en Mi equipo para ver el impacto en tu alineación.</p>`) : ""}
+        ${clave === "recibo" && D.liga ? `<div class="nota">Roster de otro equipo:</div><select id="otroEquipo"><option value="">Elegir equipo…</option>${D.liga.equipos.filter((e) => !e.mio).map((e) => `<option value="${e.id}"${String(e.id) === otroEq ? " selected" : ""}>${esc(e.nombre)}</option>`).join("")}</select><div id="chipsOtro">${chipsOtroHTML()}</div>` : ""}
       </div>`;
     };
     let res = "";
@@ -1412,7 +1428,7 @@
     const eq = otroEq && D.liga ? D.liga.equipos.find((x) => String(x.id) === otroEq) : null;
     if (!eq) return "";
     const ids = eq.jugadores.filter((id) => M.porId[id] && !trade.recibo.includes(id));
-    return ids.length ? ids.map((id) => chipJ(id, `data-id="${id}"`)).join("") : `<span class="nota">Ya agregaste a todos sus jugadores.</span>`;
+    return ids.length ? chipsPorPos(ids, (id) => `data-id="${id}"`) : `<span class="nota">Ya agregaste a todos sus jugadores.</span>`;
   }
   function conectarTrades(el) {
     el.querySelectorAll("[data-vt]").forEach((b) => (b.onclick = () => { vistaTrades = b.dataset.vt; render.trades(); }));
@@ -1485,6 +1501,10 @@
       if (mejor) agregar.push(mejor);
     });
     agregar.sort((a, b) => b.gana - a.gana);
+    // Variedad: primero hasta 2 por posición (para que la lista no sean 5 pateadores), luego el resto
+    const porPos = {}, primero = [], despues = [];
+    agregar.forEach((w) => { const p = M.porId[w.add].pos; porPos[p] = (porPos[p] || 0) + 1; (porPos[p] <= 2 ? primero : despues).push(w); });
+    agregar.splice(0, agregar.length, ...primero, ...despues);
     const soltar = act.map((id) => ({ id, aporta: base - M.puntosRestoTemporada(roster.filter((r) => r !== id)) }))
       .sort((a, b) => a.aporta - b.aporta);
     return { agregar: agregar.slice(0, 10), soltar: soltar.slice(0, 5), soltarTodos: soltar, pl };
@@ -1600,11 +1620,16 @@
     return out.slice(0, 10);
   }
   // Oferta sugerida de FAAB: según cuántos puntos por semana suma y lo que le queda de presupuesto
-  function ofertaFaab(ganaSem) {
+  function ofertaFaab(ganaSem, pos) {
     const fa = M.cfg.faab;
     if (!fa || !ligaMia) return null;
     const queda = Math.max(0, fa.presupuesto - (ligaMia.faabGastado || 0));
     if (!queda) return { queda, min: 0, max: 0 };
+    // Pateadores y defensas se rotan cada semana: nunca vale la pena gastar mucho en ellos
+    if (pos === "K" || pos === "DST") {
+      const min = Math.min(queda, fa.minimo || 0), max = Math.min(queda, Math.max(min, Math.round(fa.presupuesto * 0.02), 1));
+      return { queda, min, max };
+    }
     const semanasRest = Math.max(1, M.cfg.temporadaRegular - SEM + 1);
     const p = M.clamp(0.035 * Math.pow(Math.max(0, ganaSem), 1.35) * (10 / (semanasRest + 6)) * 1.6, 0.01, 0.6);
     const min = Math.max(fa.minimo || 0, Math.round(queda * p * 0.75)), max = Math.max(min, Math.round(queda * p * 1.25));
@@ -1752,10 +1777,11 @@
 
   let vistaGemas = "semana";
   let posCalendario = "OF";
-  let vistaMercado = leer("nflf_vm") || "trades";
+  let vistaMercado = leer("nflf_vm") || "waivers";
   const masMercado = {};
-  render.objetivos = function () {
-    const el = $("#tab-objetivos");
+  render.objetivos = () => pintarMercado($("#tab-objetivos"));
+  // soloTrades: pinta solo los trades recomendados (pestaña Trades › Recomendados)
+  function pintarMercado(el, soloTrades) {
     const semanas = Math.max(1, ULTIMA - SEM + 1);
     const sinRoster = !roster.length;
     const conJuegos = M.tabla.filter((x) => x.j.gp >= 3 && x.j.pos !== "K" && x.j.pos !== "DST" && (x.sem.bye || (x.sem.disp && x.sem.disp.f > 0.5)));
@@ -1765,11 +1791,11 @@
       .sort((a, b) => (b.ppg - b.rosPG) * Math.sqrt(b.valor) - (a.ppg - a.rosPG) * Math.sqrt(a.valor));
     const calendario = M.tabla.filter((x) => x.valor >= 10 && x.j.pos !== "K" && (posCalendario === "TODOS" || (posCalendario === "OF" ? ["QB", "RB", "WR", "TE"].includes(x.j.pos) : x.j.pos === posCalendario)) && !enRoster(x.j.id) && x.juegosRest >= 4)
       .sort((a, b) => b.calendario - a.calendario).slice(0, 10);
-    const filaLista = (x, razon) => `<tr class="clic" data-j="${x.j.id}"><td>${jugHTML(x.j, duenoDe[x.j.id] && !enRoster(x.j.id) ? esc(duenoDe[x.j.id].nombre) : "")}
-      ${razon ? `<div class="nota" style="margin:3px 0 0 42px">${razon}</div>` : ""}</td>
-      <td class="n">${f1(x.ppg)}</td><td class="n fuerte">${f1(x.rosPG)}</td><td class="n">${x.valor}</td></tr>`;
-    const tablaLista = (filas, fn, vacio, clave) => filas.length ? `<div class="tabla-scroll"><table class="mini"><thead><tr><th>Jugador</th><th class="n">Pts/PJ</th><th class="n">Proy/PJ</th><th class="n">Valor</th></tr></thead><tbody>${(clave ? verMas(clave, filas) : filas).map(fn).join("")}</tbody></table></div>${clave ? botonMas(clave, filas.length) : ""}` : `<div class="vacio">${vacio || "Nadie cumple el criterio ahora."}</div>`;
-    const necesitaRoster = `<div class="vacio">Primero agrega tu roster en <a href="#" data-ir="equipo">Mi equipo</a> o conecta tu liga en <a href="#" data-ir="liga">Liga</a>.</div>`;
+    const filaLista = (x, razon) => `<li class="oferta clic" data-j="${x.j.id}"><div class="of-top"><div class="of-lado">${jugHTML(x.j, duenoDe[x.j.id] && !enRoster(x.j.id) ? esc(duenoDe[x.j.id].nombre) : "")}</div>
+      <div class="of-gana neutro"><b>${f1(x.rosPG)}</b><span>proy/PJ</span></div></div>
+      <div class="nota">Ha hecho <b>${f1(x.ppg)}</b> pts/PJ · Valor <b>${x.valor}</b>${razon ? ` · ${razon}` : ""}</div></li>`;
+    const tablaLista = (filas, fn, vacio, clave) => filas.length ? `<ul class="ofertas">${(clave ? verMas(clave, filas) : filas).map(fn).join("")}</ul>${clave ? botonMas(clave, filas.length) : ""}` : `<div class="vacio">${vacio || "Nadie cumple el criterio ahora."}</div>`;
+    const necesitaRoster = `<div class="vacio">Primero agrega tu roster en <a href="#" data-ir="equipo">Mi equipo</a> o <a href="#" data-ir="ajustes">conecta tu liga</a>.</div>`;
 
     // Listas cortas: 5 filas y un botón para ver el resto
     const verMas = (k, arr) => (masMercado[k] ? arr : arr.slice(0, 5));
@@ -1787,7 +1813,7 @@
     if (sinRoster) sug = necesitaRoster;
     else if (cache.sugerencias) {
       const S = cache.sugerencias;
-      sug = S.length ? `<ul class="ofertas">${verMas("trades", S).map((s, i) => {
+      sug = S.length ? `<ul class="ofertas dos-col">${verMas("trades", S).map((s, i) => {
         const t = M.porId[s.objetivo];
         return `<li class="oferta">
           <div class="of-top"><div class="of-lado"><div class="of-et">Pides</div><div class="clic" data-j="${t.id}">${jugHTML(t, duenoDe[t.id] ? esc(duenoDe[t.id].nombre) : "")}</div></div>
@@ -1801,14 +1827,17 @@
     const necesidades = necesidadesLiga();
     const posTag = (p, a, bien) => `<span class="pos ${p}" title="${bien ? "Le sobra" : "Le falta"}: titulares al ${Math.round(a[p].ratio * 100)}% del promedio">${p}</span>`;
     const necesHTML = D.liga ? `<div class="panel bloque">${titulo(ico("buscar") + "Qué necesita cada equipo", "Compara los titulares de cada equipo contra el promedio de la liga. Necesita = posiciones donde está débil (ahí le interesa recibir). Le sobra = suplentes que serían titulares en otro equipo (ahí te puede dar). La idea de trade usa lo que a ti te sobra.")}
-        <div class="tabla-scroll"><table class="mini"><thead><tr><th>Equipo</th><th>Récord</th><th>Necesita</th><th>Le sobra</th><th>Idea de trade</th><th></th></tr></thead><tbody>
-        ${necesidades.map((x, i) => `<tr><td><b>${esc(x.e.nombre)}</b><div class="nota">${esc(x.e.dueno || "")}</div></td>
-          <td>${esc(x.e.record || "")}</td>
-          <td>${x.necesita.length ? x.necesita.map((p) => posTag(p, x.a, false)).join(" ") : '<span class="nota">nada claro</span>'}</td>
-          <td>${x.sobra.length ? x.sobra.map((p) => posTag(p, x.a, true)).join(" ") : '<span class="nota">—</span>'}</td>
-          <td>${x.idea ? `<div class="clic" data-j="${x.idea.doy}">Das: ${jugHTML(M.porId[x.idea.doy])}</div><div class="clic" data-j="${x.idea.recibo}">Pides: ${jugHTML(M.porId[x.idea.recibo])}</div>` : '<span class="nota">Sin un cambio claro con tu roster</span>'}</td>
-          <td>${x.idea ? `<button class="sec" data-nidea="${i}">Analizar</button>` : ""}</td></tr>`).join("")}
-        </tbody></table></div></div>` : `<div class="panel bloque">${titulo(ico("buscar") + "Qué necesita cada equipo")}<p class="nota">Conecta tu liga de ESPN (pestaña <a href="#" data-ir="liga">Liga</a>) para ver qué posiciones le faltan a cada equipo y a quién proponerle un trade.</p></div>`;
+        ${(() => {
+          const pos = (x) => `Necesita ${x.necesita.length ? x.necesita.map((p) => posTag(p, x.a, false)).join(" ") : "nada claro"}${x.sobra.length ? ` · le sobra ${x.sobra.map((p) => posTag(p, x.a, true)).join(" ")}` : ""}`;
+          const con = necesidades.map((x, i) => ({ x, i })).filter((o) => o.x.idea), sin = necesidades.filter((x) => !x.idea);
+          return (con.length ? `<ul class="ofertas dos-col">${con.map(({ x, i }) => `<li class="oferta">
+            <div><b>${esc(x.e.nombre)}</b> <span class="nota">${esc(x.e.record || "")}${x.e.dueno ? " · " + esc(x.e.dueno) : ""}</span></div>
+            <div class="nota nec-pos">${pos(x)}</div>
+            <div class="of-et">Le das</div><div class="clic" data-j="${x.idea.doy}">${jugHTML(M.porId[x.idea.doy])}</div>
+            <div class="of-et">Pides</div><div class="clic" data-j="${x.idea.recibo}">${jugHTML(M.porId[x.idea.recibo])}</div>
+            <div class="of-pie"><span></span><button class="sec" data-nidea="${i}">Analizar</button></div></li>`).join("")}</ul>` : `<div class="vacio">Ningún equipo tiene un cambio claro con tu roster ahora.</div>`) +
+            (sin.length ? `<details class="detalles"><summary>Lo que necesitan los otros ${sin.length} equipos (sin un cambio claro con tu roster)</summary><ul class="nec-lista">${sin.map((x) => `<li><b>${esc(x.e.nombre)}</b> <span class="nota">${esc(x.e.record || "")}</span><div class="nota nec-pos">${pos(x)}</div></li>`).join("")}</ul></details>` : "");
+        })()}</div>` : `<div class="panel bloque">${titulo(ico("buscar") + "Qué necesita cada equipo")}<p class="nota"><a href="#" data-ir="ajustes">Conecta tu liga de ESPN</a> para ver qué posiciones le faltan a cada equipo y a quién proponerle un trade.</p></div>`;
     const fa = M.cfg.faab;
     const queda = fa && ligaMia ? Math.max(0, fa.presupuesto - (ligaMia.faabGastado || 0)) : null;
     const tSl = (j) => (sleeper && j.sl && sleeper.alta[j.sl] ? `<span class="tag verde" title="Agregado ${sleeper.alta[j.sl].toLocaleString("es-MX")} veces en Sleeper en las últimas 24 h">🔥 ${sleeper.alta[j.sl] >= 1000 ? Math.round(sleeper.alta[j.sl] / 1000) + " mil" : sleeper.alta[j.sl]}</span>` : "");
@@ -1830,8 +1859,8 @@
         ${filas ? `<ul class="gemas">${filas}</ul>` : `<div class="vacio">No encontré gemas claras ${vistaGemas === "ros" ? "para lo que resta" : "para esta semana"}.</div>`}</div>`;
     };
     // Mercado dividido en pestañas para no tener 9 secciones una debajo de otra
-    const PEST_M = [["trades", "Trades"], ["waivers", "Waivers"], ["gemas", "Gemas"], ["compraventa", "Compra/venta"], ["calendario", "Calendario"]];
-    if (!PEST_M.some(([k]) => k === vistaMercado)) vistaMercado = "trades";
+    const PEST_M = [["waivers", "Waivers"], ["gemas", "Gemas"], ["compraventa", "Compra/venta"], ["calendario", "Calendario"]];
+    if (!PEST_M.some(([k]) => k === vistaMercado)) vistaMercado = "waivers";
     const secciones = {
       trades: () => `<div class="panel bloque">${titulo("Trades recomendados para tu equipo", `Ofertas de valor parecido (que el otro equipo podría aceptar) que más puntos por semana le suman a tu alineación.${D.liga ? "" : " Como tu liga no está conectada, puede sugerir jugadores que nadie tiene."}`)}${sug}</div>
       ${necesHTML}`,
@@ -1839,7 +1868,7 @@
         <div class="panel">${titulo(ico("mas") + "Agregar de waivers", `${D.liga ? "Jugadores que nadie tiene en tu liga" : "Jugadores en pocas ligas de ESPN (conecta tu liga para ver solo los libres de verdad)"}, ordenados por cuántos puntos le suman a tu alineación lo que resta de la temporada, y a quién soltarías.${fa ? " La oferta FAAB sugerida depende de cuánto te suma y de lo que te queda de presupuesto." : ""} 🔥 = de los más agregados hoy en Sleeper.`)}
           ${fa && queda !== null ? `<p class="nota">Te quedan <b>$${queda}</b> de $${fa.presupuesto} de FAAB.</p>` : ""}
           ${W && W.pl.sabe ? `<p class="nota">Roster: <b>${W.pl.activos} de ${W.pl.max}</b>${W.pl.libres ? ` · ${W.pl.libres} ${W.pl.libres === 1 ? "lugar libre" : "lugares libres"}` : " · lleno: para agregar hay que soltar"} · IR: ${W.pl.irUsados} de ${W.pl.irSlots}.${W.pl.ilegales.length ? ` <span class="malo">Activa primero a ${W.pl.ilegales.map((id) => esc(M.porId[id].n)).join(" y ")} de tu IR: ESPN no te deja agregar hasta entonces.</span>` : ""} <a href="#" data-ir="equipo">Ver Roster e IR</a></p>` : ""}
-          ${sinRoster ? necesitaRoster : W ? (W.agregar.length ? `${avisoComun}<ul class="ofertas">${verMas("waivers", W.agregar).map((w) => { const of = ofertaFaab(w.gana / semanas); const j = M.porId[w.add]; return `<li class="oferta">
+          ${sinRoster ? necesitaRoster : W ? (W.agregar.length ? `${avisoComun}<ul class="ofertas">${verMas("waivers", W.agregar).map((w) => { const of = ofertaFaab(w.gana / semanas, M.porId[w.add].pos); const j = M.porId[w.add]; return `<li class="oferta">
             <div class="of-top"><div class="of-lado clic" data-j="${w.add}">${jugHTML(j, j.espn ? j.espn.own + "% ligas" : "")} ${tSl(j)}</div>
               <div class="of-gana"><b>+${f1(w.gana / semanas)}</b><span>pts/sem</span></div></div>
             <div class="nota">Proyección semana ${SEM}: <b>${f1(j.fila.sem.pts)}</b> · resto: <b>${f0(j.fila.ros)}</b>${fa ? ` · FAAB sugerido: <b>${of ? (of.max ? `$${of.min}–${of.max}` : "$0") : "–"}</b>` : ""}</div>
@@ -1854,22 +1883,22 @@
         <div class="panel">${titulo(ico("sube") + "Comprar barato", "Jugadores cuya proyección para lo que resta es claramente mayor que lo que han hecho. Buen momento para pedirlos en un trade.")}${tablaLista(compra, (x) => filaLista(x, esc(razonesCompra(x).slice(0, 3).join("; ") || "su proyección supera lo que ha hecho")), null, "compra")}</div>
         <div class="panel">${titulo(ico("baja") + "Vender caro", "Jugadores de tu roster que han rendido más de lo que el modelo espera para lo que resta. Buen momento para ofrecerlos.")}${sinRoster ? necesitaRoster : tablaLista(ventaMia, (x) => filaLista(x, esc(razonesVenta(x).slice(0, 3).join("; ") || "su producción probablemente baje")), "Ninguno de tus jugadores está rindiendo muy por encima de lo esperado.", "venta")}</div>
         <div class="panel">${titulo(ico("estrella") + "Mis seguimientos", "Abre a cualquier jugador y toca ☆ Seguir para tenerlo aquí, con tus notas, en la computadora y en el teléfono.")}
-          ${SY.estado.seguimiento.length ? `<div class="tabla-scroll"><table class="mini"><thead><tr><th>Jugador</th><th class="n">Proy S${SEM}</th><th class="n">Valor</th><th>Nota</th><th></th></tr></thead><tbody>${SY.estado.seguimiento.filter((z) => M.porId[z.id]).map((z) => { const x = M.porId[z.id].fila; return `<tr>
-            <td class="clic" data-j="${z.id}">${jugHTML(x.j, duenoDe[z.id] ? esc(duenoDe[z.id].nombre) : enRoster(z.id) ? "tuyo" : "")}</td>
-            <td class="n fuerte">${x.sem.bye ? "BYE" : f1(x.sem.pts)}</td><td class="n">${x.valor} ${tendenciaHTML(x)}</td>
-            <td><input type="text" data-snota="${z.id}" value="${esc(z.nota || "")}" placeholder="Agregar nota" style="width:100%;min-width:120px"></td>
-            <td><button class="x" data-squitar="${z.id}" title="Dejar de seguir">×</button></td></tr>`; }).join("")}</tbody></table></div>` :
+          ${SY.estado.seguimiento.length ? `<ul class="ofertas">${SY.estado.seguimiento.filter((z) => M.porId[z.id]).map((z) => { const x = M.porId[z.id].fila; return `<li class="oferta">
+            <div class="of-top"><div class="of-lado clic" data-j="${z.id}">${jugHTML(x.j, duenoDe[z.id] ? esc(duenoDe[z.id].nombre) : enRoster(z.id) ? "tuyo" : "")}</div>
+              <div class="of-gana neutro"><b>${x.sem.bye ? "BYE" : f1(x.sem.pts)}</b><span>pts S${SEM}</span></div><button class="x" data-squitar="${z.id}" title="Dejar de seguir">×</button></div>
+            <div class="nota">Valor <b>${x.valor}</b> ${tendenciaHTML(x)}</div>
+            <input type="text" data-snota="${z.id}" value="${esc(z.nota || "")}" placeholder="Agregar nota" style="width:100%;margin-top:6px"></li>`; }).join("")}</ul>` :
             `<p class="nota">Todavía no sigues a nadie.</p>`}
           <div class="fila" style="margin-top:8px"><input type="text" id="seguirNuevo" list="listaJugadores" placeholder="Seguir a un jugador…" style="flex:1;min-width:180px"><button class="btn" id="btnSeguir">Seguir</button></div></div>
       </div>`,
       calendario: () => `<div class="panel">${titulo(ico("calendario") + "Calendario más fácil lo que resta", "Jugadores con valor de 10 o más cuyos rivales de aquí al final permiten más puntos que el promedio.", `<select id="posCal">${[["OF", "QB/RB/WR/TE"], ["QB", "QB"], ["RB", "RB"], ["WR", "WR"], ["TE", "TE"], ["DST", "D/ST"], ["TODOS", "Todas"]].map(([v, t]) => `<option value="${v}" ${v === posCalendario ? "selected" : ""}>${t}</option>`).join("")}</select>`)}
           ${tablaLista(calendario, (x) => filaLista(x, `rivales ${Math.round((x.calendario - 1) * 100)}% más fáciles que el promedio`), null, "cal")}</div>`,
     };
-    el.innerHTML = `<h2><h2>Mercado ${ayuda("Proy/PJ = puntos por partido que el modelo espera el resto de la temporada. Cuando es mucho mayor que lo que ha hecho (Pts/PJ), es buen momento para pedirlo; cuando es menor, es buen momento para venderlo.")}</h2>
+    el.innerHTML = soloTrades ? secciones.trades() : `<h2>Mercado ${ayuda("Proy/PJ = puntos por partido que el modelo espera el resto de la temporada. Cuando es mucho mayor que lo que ha hecho (Pts/PJ), es buen momento para pedirlo; cuando es menor, es buen momento para venderlo.")}</h2>
       <div class="seg">${PEST_M.map(([k, t]) => `<button class="${vistaMercado === k ? "on" : ""}" data-vm="${k}">${t}</button>`).join("")}</div>
       ${secciones[vistaMercado]()}`;
-    el.querySelectorAll("[data-vm]").forEach((x) => (x.onclick = () => { vistaMercado = x.dataset.vm; guardar("nflf_vm", vistaMercado); render.objetivos(); }));
-    el.querySelectorAll("[data-mas]").forEach((x) => (x.onclick = () => { masMercado[x.dataset.mas] = !masMercado[x.dataset.mas]; render.objetivos(); }));
+    el.querySelectorAll("[data-vm]").forEach((x) => (x.onclick = () => { vistaMercado = x.dataset.vm; guardar("nflf_vm", vistaMercado); repintar(); }));
+    el.querySelectorAll("[data-mas]").forEach((x) => (x.onclick = () => { masMercado[x.dataset.mas] = !masMercado[x.dataset.mas]; repintar(); }));
     el.querySelectorAll("[data-nidea]").forEach((b) => (b.onclick = () => {
       const x = necesidades[+b.dataset.nidea];
       trade.doy = [x.idea.doy]; trade.recibo = [x.idea.recibo]; vistaTrades = "analizar"; abrir("trades");
@@ -1878,31 +1907,31 @@
       const s = cache.sugerencias[+b.dataset.prueba];
       trade.doy = s.doy.slice(); trade.recibo = [s.objetivo]; vistaTrades = "analizar"; abrir("trades");
     }));
-    el.querySelectorAll("[data-vg]").forEach((b) => (b.onclick = () => { vistaGemas = b.dataset.vg; render.objetivos(); }));
+    el.querySelectorAll("[data-vg]").forEach((b) => (b.onclick = () => { vistaGemas = b.dataset.vg; repintar(); }));
     el.querySelectorAll("[data-gtrade]").forEach((b) => (b.onclick = () => {
       trade.recibo = [b.dataset.gtrade]; trade.doy = []; vistaTrades = "analizar"; abrir("trades");
     }));
-    if ($("#posCal")) $("#posCal").onchange = (e) => { posCalendario = e.target.value; render.objetivos(); };
+    if ($("#posCal")) $("#posCal").onchange = (e) => { posCalendario = e.target.value; repintar(); };
     conectarClics(el);
     el.querySelectorAll("[data-snota]").forEach((inp) => (inp.onchange = () => {
       const z = SY.estado.seguimiento.find((y) => y.id === inp.dataset.snota);
       if (z) { z.nota = inp.value.trim(); SY.guardar(); }
     }));
     el.querySelectorAll("[data-squitar]").forEach((b) => (b.onclick = () => {
-      SY.estado.seguimiento = SY.estado.seguimiento.filter((y) => y.id !== b.dataset.squitar); SY.guardar(); render.objetivos();
+      SY.estado.seguimiento = SY.estado.seguimiento.filter((y) => y.id !== b.dataset.squitar); SY.guardar(); repintar();
     }));
     const seguir = () => {
       const id = desdeEntrada($("#seguirNuevo").value);
-      if (id && !seguido(id)) { SY.estado.seguimiento.push({ id, nota: "", fecha: new Date().toISOString().slice(0, 10) }); SY.guardar(); render.objetivos(); }
+      if (id && !seguido(id)) { SY.estado.seguimiento.push({ id, nota: "", fecha: new Date().toISOString().slice(0, 10) }); SY.guardar(); repintar(); }
     };
     if ($("#btnSeguir")) $("#btnSeguir").onclick = seguir;
     if ($("#seguirNuevo")) $("#seguirNuevo").onkeydown = (e) => { if (e.key === "Enter") seguir(); };
     if (!sinRoster && (!cache.sugerencias || !cache.waivers)) setTimeout(() => {
       if (!cache.waivers) cache.waivers = calcularWaivers();
       if (!cache.sugerencias) cache.sugerencias = calcularSugerencias();
-      if (actual === "objetivos") render.objetivos();
+      if (actual === "objetivos" || actual === "trades") repintar();
     }, 30);
-  };
+  }
 
   // ================= LIGA =================
   render.liga = function () {
@@ -1913,35 +1942,53 @@
     const posiciones = D.liga ? D.liga.equipos.slice().sort((a, b) => (b.w || 0) - (a.w || 0) || (b.pf || 0) - (a.pf || 0)) : [];
     const lugares = (cfgL && cfgL.lugaresPlayoff) || 4;
     const tablaPos = D.liga ? `<div class="panel bloque">${titulo("Tabla de posiciones y playoffs", `Récord y puntos a favor según ESPN. Playoffs y 1er lugar salen de simular ${sim ? "2,500" : ""} veces lo que resta de la temporada regular con las proyecciones de cada roster. Entran ${lugares} equipos.`)}
-        <div class="tabla-scroll"><table class="mini"><thead><tr><th>#</th><th>Equipo</th><th class="n">Récord</th><th class="n">Pts a favor</th>${sim ? `<th class="n">Playoffs</th><th class="n">1er lugar</th>` : ""}${rank ? `<th class="n ocultar-movil">Roster (lugar)</th>` : ""}</tr></thead><tbody>
+        <div class="tabla-scroll"><table class="mini"><thead><tr><th>#</th><th>Equipo</th><th class="n">Récord</th><th class="n ocultar-movil">Pts a favor</th>${sim ? `<th class="n">Playoffs</th><th class="n">1º lugar</th>` : ""}${rank ? `<th class="n ocultar-movil">Roster (lugar)</th>` : ""}</tr></thead><tbody>
         ${posiciones.map((e, i) => { const s = sim && sim[e.id]; const r = rank && rank.find((f) => f.e.id === e.id); return `<tr class="${e.mio ? "elegido" : ""} ${i === lugares - 1 ? "corte" : ""}"><td>${i + 1}</td><td>${e.mio ? "⭐ " : ""}<b>${esc(e.nombre)}</b><div class="nota">${esc(e.dueno || "")}</div></td>
-          <td class="n">${esc(e.record || "")}</td><td class="n">${f0(e.pf)}</td>
+          <td class="n">${esc(e.record || "")}</td><td class="n ocultar-movil">${f0(e.pf)}</td>
           ${sim ? `<td class="n"><div class="fila" style="gap:6px;justify-content:flex-end;flex-wrap:nowrap"><div class="barra ocultar-movil" style="width:60px"><i style="width:${(s ? s.playoffs : 0) * 100}%"></i></div><b>${s ? pct(s.playoffs) : "–"}</b></div></td><td class="n">${s ? pct(s.primero) : "–"}</td>` : ""}
           ${rank ? `<td class="n ocultar-movil">${r ? r.lugar + "º" : "–"}</td>` : ""}</tr>`; }).join("")}
         </tbody></table></div>
         ${!cfgL ? `<p class="nota">Para ver la probabilidad de playoffs con el calendario y la configuración exacta de tu liga, da clic en <b>⟳ Actualizar</b>.</p>` : ""}</div>` : "";
     el.innerHTML = `<h2>Tu liga</h2>
+      ${D.liga ? tablaPos : `<div class="panel bloque">${titulo("Conecta tu liga de ESPN")}<p>Con tu liga conectada aquí verás la tabla de posiciones y tu probabilidad de llegar a playoffs.</p><a class="btn" href="#" data-ir="ajustes">🔗 Conectar mi liga</a></div>`}
+      <p class="nota bloque">Tu cuenta, la conexión con ESPN, el respaldo y qué tan bien predice el modelo están en <a href="#" data-ir="ajustes">⚙ Ajustes</a>.</p>`;
+  };
+
+  // ================= AJUSTES =================
+  function fechaLegible(t) {
+    const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+    if (!t) return "";
+    const f = new Date(t.length === 16 ? t + ":00Z" : t); // la actualización automática guarda la hora en UTC
+    if (isNaN(f)) return t.replace("T", " ");
+    const hoy = new Date(), ayer = new Date(Date.now() - 864e5), igual = (a, b) => a.toDateString() === b.toDateString();
+    const dia = igual(f, hoy) ? "hoy" : igual(f, ayer) ? "ayer" : `el ${f.getDate()} de ${MESES[f.getMonth()]}`;
+    return `${dia}, ${f.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })}`;
+  }
+  render.ajustes = function () {
+    const el = $("#tab-ajustes");
+    const cfgL = D.liga && D.liga.cfg;
+    el.innerHTML = `<h2>Ajustes</h2>
       ${SY.hayCuentas ? `<div class="panel bloque" id="cuenta"></div>` : ""}
-      ${tablaPos}
       ${conectarHTML(cfgL)}
       <div class="grid2 bloque">
         <div class="panel">${titulo("Datos")}
           <p><b>ESPN Fantasy:</b> ${D.fuenteEspn ? `<span class="tag verde">conectado${espnVivo ? " al momento" : ""}</span>` : `<span class="tag amar">sin conexión</span>`} lesiones, % en ligas, proyecciones y análisis de ESPN.</p>
           <p><b>Estadísticas:</b> nflverse (las oficiales de la NFL), snaps y jugadas en zona roja. Se actualizan solas cada mañana y el domingo antes de los partidos.</p>
           <p><b>En vivo:</b> noticias (Rotowire vía ESPN), marcadores, clima (Open-Meteo) y tendencias de Sleeper.</p>
-          <p class="nota">Última actualización: ${D.generado.replace("T", " ")}. <a href="#" id="verAyuda">Cómo funciona la página</a></p></div>
+          <p class="nota">Estadísticas actualizadas ${esc(fechaLegible(D.generado))} · <a href="#" id="verAyuda">Cómo funciona la página</a></p></div>
         <div class="panel" id="respaldo">${titulo("Tus datos")}
           <p id="txtRespaldo"></p>
           <div class="fila"><button class="sec" id="btnRespaldo">Guardar respaldo</button>
             <label class="sec" style="display:inline-block;padding:6px 10px;border:1px solid var(--borde);border-radius:8px;background:var(--panel2);cursor:pointer">Cargar respaldo <input type="file" id="archivoRespaldo" accept=".json,application/json" hidden></label></div>
           <p class="nota" id="msgRespaldo"></p></div>
       </div>
-`;
+      <div class="bloque" id="sec-precision">${vistaPrecision()}</div>`;
     $("#verAyuda").onclick = (e) => { e.preventDefault(); mostrarAyuda(); };
     if ($("#btnActualizar2")) $("#btnActualizar2").onclick = () => actualizarTodo();
     conectarEspnUI();
     llaveGhUI();
     cuentaUI();
+    conectarClics(el);
   };
 
   // Conectar y poner al día la liga: el botón ⟳ Actualizar es el camino principal;
@@ -1965,7 +2012,7 @@
         ${ghToken() ? `<p><span class="tag verde">Llave activada</span> en este navegador.</p>` : ""}
         <p class="nota" id="msgGh"></p></details>`;
     if (D.liga && sabeLiga) return `<div class="panel bloque" id="conectar">${titulo("Tu liga de ESPN")}
-        <p><span class="tag verde">Conectada</span> ${esc(D.liga.nombre || "Tu liga")} · leída el ${esc((D.espnFecha || D.generado || "").slice(0, 16).replace("T", " "))}${cfgL ? " · con su puntuación y alineación" : ""}.</p>
+        <p><span class="tag verde">Conectada</span> ${esc(D.liga.nombre || "Tu liga")} · leída ${esc(fechaLegible(D.espnFecha || D.generado || ""))}${cfgL ? " · con su puntuación y alineación" : ""}.</p>
         <p>Para ponerla al día (rosters, titulares, lesiones, waivers) da clic en <button class="btn chico-b" type="button" id="btnActualizar2">⟳ Actualizar</button> aquí o arriba. También baja las estadísticas más nuevas.</p>
         <details class="detalles"><summary>Si el botón no puede leer tu liga (liga privada en iPhone o Safari)</summary>
           <p class="nota">Algunos navegadores no dejan que esta página lea una liga privada de ESPN. En ese caso usa el favorito desde la computadora:</p>${pasos}</details>
@@ -1985,11 +2032,12 @@
       <h3 style="margin-top:12px">Qué hace cada pestaña</h3>
       <ul class="lista-ayuda">
         <li><b>Mi equipo:</b> lo que conviene hacer esta semana, tu probabilidad de ganar, alineación recomendada, comparador "¿A quién alineo?", noticias, marcador en vivo y cuántos puntos dejaste en la banca.</li>
-        <li><b>Partidos:</b> marcador, yardas y TDs esperados de cada partido NFL, clima, defensa vs. posición y qué tan bien ha predicho el modelo.</li>
+        <li><b>Partidos:</b> marcador, yardas y TDs esperados de cada partido NFL, clima y defensa vs. posición.</li>
         <li><b>Jugadores:</b> proyecciones, valor de trade y su cambio semanal; filtra agentes libres.</li>
-        <li><b>Trades:</b> analiza si un trade es justo para ti y para el otro equipo, y la tabla de valores.</li>
-        <li><b>Mercado:</b> trades sugeridos, waivers (con oferta FAAB), a quién soltar, comprar barato y vender caro.</li>
-        <li><b>Liga:</b> tabla, probabilidad de playoffs, conexión con ESPN y tu cuenta.</li>
+        <li><b>Trades:</b> trades recomendados y qué necesita cada equipo, analiza si un trade es justo para ti y para el otro equipo, y la tabla de valores.</li>
+        <li><b>Mercado:</b> waivers (con oferta FAAB), a quién soltar, gemas, comprar barato, vender caro y calendario.</li>
+        <li><b>Liga:</b> tabla de posiciones y probabilidad de playoffs.</li>
+        <li><b>⚙ Ajustes:</b> tu cuenta, conexión con ESPN, respaldo y qué tan bien predice el modelo.</li>
       </ul>
       <h3 style="margin-top:12px">Puntuación ${M.cfg.deLiga ? "(de tu liga de ESPN)" : "(liga de ejemplo: conecta la tuya para usar la real)"}</h3>
       <table class="mini"><tbody>
@@ -2002,11 +2050,12 @@
         <tr><td>Playoffs de fantasy</td><td>semanas ${PLAYOFFS.join(", ")}</td></tr>
       </tbody></table>
       <h3 style="margin-top:12px">Cómo predice</h3>
-      <p class="nota">Cada jugador tiene un promedio por partido de esta temporada (las semanas recientes pesan más) combinado con la temporada pasada. Sus TDs se ajustan hacia lo que sugieren sus yardas y sus jugadas en zona roja, y su volumen sube o baja si está jugando más o menos snaps. Para cada partido se predice el marcador y las yardas de cada equipo con ofensivas y defensas ajustadas por rival, mezclado con la línea de las casas de apuestas, y se ajusta por el clima. Se descuentan lesiones y semanas de descanso, y para la semana actual se mezcla con la proyección de ESPN. El valor de trade es lo que aportará el resto de la temporada por encima de un jugador de waivers. Si un compañero no juega, sus targets y acarreos se reparten entre los demás; si falta el QB titular, el suplente hereda su volumen y sus receptores bajan un poco. Cada día el modelo se compara contra lo que pasó y ajusta sus parámetros (ver Partidos → Precisión).</p>
+      <p class="nota">Cada jugador tiene un promedio por partido de esta temporada (las semanas recientes pesan más) combinado con la temporada pasada. Sus TDs se ajustan hacia lo que sugieren sus yardas y sus jugadas en zona roja, y su volumen sube o baja si está jugando más o menos snaps. Para cada partido se predice el marcador y las yardas de cada equipo con ofensivas y defensas ajustadas por rival, mezclado con la línea de las casas de apuestas, y se ajusta por el clima. Se descuentan lesiones y semanas de descanso, y para la semana actual se mezcla con la proyección de ESPN. El valor de trade es lo que aportará el resto de la temporada por encima de un jugador de waivers. Si un compañero no juega, sus targets y acarreos se reparten entre los demás; si falta el QB titular, el suplente hereda su volumen y sus receptores bajan un poco. Cada día el modelo se compara contra lo que pasó y ajusta sus parámetros (ver ⚙ Ajustes → Qué tan bien predice).</p>
       <h3 style="margin-top:12px">Cuándo se actualiza</h3>
       <p class="nota">Las estadísticas se actualizan solas cada mañana y antes de los partidos del domingo. Lesiones, proyecciones de ESPN, noticias, clima y marcadores se leen al momento cada vez que abres la página.</p>`);
   }
   $("#btnAyuda").onclick = mostrarAyuda;
+  $("#btnAjustes").onclick = () => { abrir("ajustes"); window.scrollTo(0, 0); };
 
   // Recibir la liga directo desde el botón de ESPN (sin archivo)
   function aplicarLigaEspn(raw, miId) {
@@ -2063,10 +2112,10 @@
         if (!res.ok) throw new Error(res.status === 401 ? "GitHub no reconoce esa llave." : res.status === 404 ? `Esa llave no tiene acceso al repositorio ${r}.` : "GitHub respondió " + res.status);
         localStorage.setItem(K_GH, t);
         msg("Llave guardada. Ya puedes usar ⟳ Actualizar.");
-        setTimeout(() => render.liga(), 1200);
+        setTimeout(() => repintar(), 1200);
       } catch (err) { msg(err.message, true); }
     };
-    if (q) q.onclick = () => { try { localStorage.removeItem(K_GH); } catch (e) { /* nada */ } render.liga(); };
+    if (q) q.onclick = () => { try { localStorage.removeItem(K_GH); } catch (e) { /* nada */ } repintar(); };
   }
 
   const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -2286,7 +2335,7 @@
       if (m === "local") { el.textContent = "Iniciar sesión"; el.className = "tag azul"; el.title = "Entra a tu cuenta para sincronizar con tu teléfono."; }
       if (m === "nube" && SY.usuario) el.textContent = "Sincronizado · " + (SY.usuario.email || "");
       el.style.cursor = "pointer";
-      el.onclick = () => { abrir("liga"); const c = $("#cuenta"); if (c) c.scrollIntoView({ behavior: "smooth" }); };
+      el.onclick = () => { abrir("ajustes"); const c = $("#cuenta"); if (c) c.scrollIntoView({ behavior: "smooth" }); };
     }
     cuentaUI();
   }
