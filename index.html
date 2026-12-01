@@ -10,9 +10,9 @@
   <link rel="icon" type="image/png" href="img/favicon-32.png">
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261118j">
+  <link rel="stylesheet" href="styles.css?v=20261201a">
   <link rel="preload" href="data.js" as="script">
-  <link rel="preload" href="app.js?v=20261118j" as="script">
+  <link rel="preload" href="app.js?v=20261201a" as="script">
   <style>
     /* Pantalla de carga: se ve al instante, antes de que bajen los datos */
     #carga { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
@@ -73,6 +73,7 @@
         <div class="estado-top"><span id="sync" class="tag gris"></span> <span id="estadoEspn" class="tag gris">ESPN…</span></div>
       </div>
       <button id="btnActualizar" class="btn btn-act" type="button" title="Actualizar liga de ESPN y estadísticas"><span class="ico">⟳</span><span class="txt"> Actualizar</span></button>
+      <button id="btnAjustes" class="ayuda-btn" type="button" aria-label="Ajustes" title="Ajustes: cuenta, ESPN y datos">⚙</button>
       <button id="btnAyuda" class="ayuda-btn" type="button" aria-label="Cómo funciona">?</button>
     </div>
     <nav id="tabs" class="tabs">
@@ -92,6 +93,7 @@
     <section id="tab-trades" class="tab"></section>
     <section id="tab-objetivos" class="tab"></section>
     <section id="tab-liga" class="tab"></section>
+    <section id="tab-ajustes" class="tab"></section>
   </main>
 
   <div id="modal" class="modal" hidden>
@@ -105,12 +107,12 @@
 
   <script src="data.js" onload="Carga.paso('Descargando historial…', 40)"></script>
   <script src="historial.js" onload="Carga.paso('Preparando tu liga…', 60)"></script>
-  <script src="espn_local.js?v=20261118j"></script>
-  <script src="vendor/supabase.js?v=20261118j"></script>
-  <script src="config_cuentas.js?v=20261118j"></script>
-  <script src="sync.js?v=20261118j"></script>
-  <script src="modelo.js?v=20261118j" onload="Carga.paso('Calculando proyecciones…', 80)"></script>
-  <script src="en_linea.js?v=20261118j"></script>
-  <script src="app.js?v=20261118j"></script>
+  <script src="espn_local.js?v=20261201a"></script>
+  <script src="vendor/supabase.js?v=20261201a"></script>
+  <script src="config_cuentas.js?v=20261201a"></script>
+  <script src="sync.js?v=20261201a"></script>
+  <script src="modelo.js?v=20261201a" onload="Carga.paso('Calculando proyecciones…', 80)"></script>
+  <script src="en_linea.js?v=20261201a"></script>
+  <script src="app.js?v=20261201a"></script>
 </body>
 </html>
